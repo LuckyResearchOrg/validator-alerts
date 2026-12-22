@@ -38,9 +38,9 @@ apt install -y jq curl
 
 curl -fsSL -o /tmp/monad-monitor.sh \
   https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/monad/monad-monitor.sh
-echo "748383fe3b95b1dc2cc044cbab2e82f9109db922bb35ea15a7b176c0ea9d13cd  /tmp/monad-monitor.sh" | sha256sum -c -   # must print OK, otherwise stop
 less /tmp/monad-monitor.sh               # read it before running anything as root
-install -m 755 /tmp/monad-monitor.sh /usr/local/bin/monad-monitor.sh
+echo "748383fe3b95b1dc2cc044cbab2e82f9109db922bb35ea15a7b176c0ea9d13cd  /tmp/monad-monitor.sh" | sha256sum -c - \
+  && install -m 755 /tmp/monad-monitor.sh /usr/local/bin/monad-monitor.sh   # installs only if it prints OK
 ```
 
 Config: the guide has guided commands that ask for each value and keep your token and key out of shell history. Or start from an example (first install only, this replaces an existing config):
@@ -89,8 +89,8 @@ Each run takes a second or two and a few MB of RAM, mostly reading 5 minutes of 
 ```bash
 curl -fsSL -o /tmp/monad-monitor.sh \
   https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/<new-tag>/monad/monad-monitor.sh
-sha256sum /tmp/monad-monitor.sh               # compare with the SHA-256 in the release notes
-install -m 755 /tmp/monad-monitor.sh /usr/local/bin/monad-monitor.sh
+echo "<sha256-from-the-release-notes>  /tmp/monad-monitor.sh" | sha256sum -c - \
+  && install -m 755 /tmp/monad-monitor.sh /usr/local/bin/monad-monitor.sh
 monad-monitor.sh --dry-run
 ```
 
