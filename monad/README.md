@@ -37,7 +37,8 @@ Which issues page (`PD_CRITICAL_KEYS`), how long a problem must last (`PD_MIN_RU
 apt install -y jq curl
 
 curl -fsSL -o /tmp/monad-monitor.sh \
-  https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.0/monad/monad-monitor.sh
+  https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/monad/monad-monitor.sh
+echo "748383fe3b95b1dc2cc044cbab2e82f9109db922bb35ea15a7b176c0ea9d13cd  /tmp/monad-monitor.sh" | sha256sum -c -   # must print OK, otherwise stop
 less /tmp/monad-monitor.sh               # read it before running anything as root
 install -m 755 /tmp/monad-monitor.sh /usr/local/bin/monad-monitor.sh
 ```
@@ -47,7 +48,7 @@ Config: the guide has guided commands that ask for each value and keep your toke
 ```bash
 EXAMPLE=mainnet-validator.conf           # or testnet-validator.conf, fullnode.conf
 install -m 600 /dev/null /etc/monad-monitor.conf          # root-only before any secret goes in
-curl -fsSL https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.0/monad/examples/$EXAMPLE \
+curl -fsSL https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/monad/examples/$EXAMPLE \
   >> /etc/monad-monitor.conf
 nano /etc/monad-monitor.conf             # token, chat ID, PagerDuty key
 ```
@@ -88,6 +89,7 @@ Each run takes a second or two and a few MB of RAM, mostly reading 5 minutes of 
 ```bash
 curl -fsSL -o /tmp/monad-monitor.sh \
   https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/<new-tag>/monad/monad-monitor.sh
+sha256sum /tmp/monad-monitor.sh               # compare with the SHA-256 in the release notes
 install -m 755 /tmp/monad-monitor.sh /usr/local/bin/monad-monitor.sh
 monad-monitor.sh --dry-run
 ```

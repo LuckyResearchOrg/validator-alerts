@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================
 # CELESTIA VALIDATOR + FIBRE MONITOR & ALERT
-# Version: 1.0.0
+# Version: 1.0.1
 # Author: LuckyResearch Labs
 # Checks validator and Fibre health. Alerts via Telegram + Discord,
 # and pages critical problems through PagerDuty (phone call).
@@ -153,8 +153,10 @@ send_telegram() {
     fi
     local formatted resp
     formatted=$(printf '%b' "$message")
+    # The token is passed to curl through a config file on a pipe, so it
+    # never shows up in the process list (ps) of other users.
     resp=$(curl -s --max-time 10 -X POST \
-        "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+        -K <(printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TELEGRAM_BOT_TOKEN") \
         --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
         --data-urlencode "text=${formatted}" \
         -d "parse_mode=HTML" 2>/dev/null)
@@ -175,7 +177,9 @@ send_discord() {
     local formatted json
     formatted=$(printf '%b' "$message")
     json=$(jq -n --arg content "$formatted" '{content: $content}')
-    curl -s --max-time 10 -X POST "$DISCORD_WEBHOOK_URL" \
+    # The webhook URL is a secret too: keep it out of the process list.
+    curl -s --max-time 10 -X POST \
+        -K <(printf 'url = "%s"\n' "$DISCORD_WEBHOOK_URL") \
         -H "Content-Type: application/json" \
         -d "$json" > /dev/null 2>&1
 }
@@ -205,19 +209,20 @@ pd_dedup() { printf 'celestia-%s-%s' "$HOSTNAME" "$1"; }
 pd_send() {
     local action="$1" dkey="$2" summary="$3" comp="$4" json
     if [ "$action" = "trigger" ]; then
-        json=$(jq -n \
-            --arg rk "$PAGERDUTY_ROUTING_KEY" --arg dk "$dkey" \
+        json=$(PD_RK="$PAGERDUTY_ROUTING_KEY" jq -n \
+            --arg dk "$dkey" \
             --arg s "${summary:0:1000}" --arg src "$HOSTNAME" \
             --arg comp "$comp" --arg grp "$NETWORK_LABEL" \
-            '{routing_key:$rk, event_action:"trigger", dedup_key:$dk,
+            '{routing_key:env.PD_RK, event_action:"trigger", dedup_key:$dk,
               payload:{summary:$s, source:$src, severity:"critical",
                        component:$comp, group:$grp}}')
     else
-        json=$(jq -n --arg rk "$PAGERDUTY_ROUTING_KEY" --arg dk "$dkey" --arg a "$action" \
-            '{routing_key:$rk, event_action:$a, dedup_key:$dk}')
+        json=$(PD_RK="$PAGERDUTY_ROUTING_KEY" jq -n --arg dk "$dkey" --arg a "$action" \
+            '{routing_key:env.PD_RK, event_action:$a, dedup_key:$dk}')
     fi
-    PD_LAST_CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "$PD_EVENTS_URL" \
-        -H "Content-Type: application/json" -d "$json" 2>/dev/null)
+    # The body holds the routing key, so it goes to curl on stdin, not as an argument.
+    PD_LAST_CODE=$(printf '%s' "$json" | curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "$PD_EVENTS_URL" \
+        -H "Content-Type: application/json" --data-binary @- 2>/dev/null)
     [ "${PD_LAST_CODE:0:1}" = "2" ]
 }
 
@@ -501,7 +506,7 @@ if [ "$MODE" = "test" ]; then
 fi
 
 if [ "$MODE" = "dry" ]; then
-    echo "=== celestia-monitor 1.0.0 dry run (nothing sent, state not saved) ==="
+    echo "=== celestia-monitor 1.0.1 dry run (nothing sent, state not saved) ==="
     echo "Label: ${NETWORK_LABEL} | CHECK_NODE=${CHECK_NODE}"
     if [ -n "$KEYS_SORTED" ]; then
         echo "Issues:"

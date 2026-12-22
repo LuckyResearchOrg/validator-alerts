@@ -47,7 +47,8 @@ Run this on the validator **and** on the Fibre server.
 apt install -y jq curl
 
 curl -fsSL -o /tmp/celestia-monitor.sh \
-  https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.0/celestia/celestia-monitor.sh
+  https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/celestia/celestia-monitor.sh
+echo "41febcb6f69acbf3b8283c3e50946cc812b73407f1b08bbca27bafb422fc4f39  /tmp/celestia-monitor.sh" | sha256sum -c -   # must print OK, otherwise stop
 less /tmp/celestia-monitor.sh            # read it before running anything as root
 install -m 755 /tmp/celestia-monitor.sh /usr/local/bin/celestia-monitor.sh
 ```
@@ -57,7 +58,7 @@ Config: the guide has guided commands that ask for each value and keep your toke
 ```bash
 EXAMPLE=validator.conf                   # on the Fibre server: fibre-server.conf
 install -m 600 /dev/null /etc/celestia-monitor.conf       # root-only before any secret goes in
-curl -fsSL https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.0/celestia/examples/$EXAMPLE \
+curl -fsSL https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/celestia/examples/$EXAMPLE \
   >> /etc/celestia-monitor.conf
 nano /etc/celestia-monitor.conf          # token, chat ID, PagerDuty key, paths, addresses
 ```
@@ -105,6 +106,7 @@ Each run takes a second or two and a few MB of RAM, mostly the `celestia-appd qu
 ```bash
 curl -fsSL -o /tmp/celestia-monitor.sh \
   https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/<new-tag>/celestia/celestia-monitor.sh
+sha256sum /tmp/celestia-monitor.sh               # compare with the SHA-256 in the release notes
 install -m 755 /tmp/celestia-monitor.sh /usr/local/bin/celestia-monitor.sh
 celestia-monitor.sh --dry-run
 ```
