@@ -17,6 +17,7 @@ No agents, no exporters, no extra daemons. One script per chain, run by cron eve
 - Secrets live in a config file in `/etc`, readable by root only. Updating the script never touches it. Never commit that file anywhere.
 - Install from a release tag, check its SHA-256 against the release notes, and read the script before you run it as root.
 - Your bot token, webhook URL and PagerDuty key never appear in the process list (`ps`): they are passed to curl through a pipe, not as arguments.
+- The config file must be owned by root and writable only by root, or the script won't load it (it is sourced as bash). See [SECURITY.md](SECURITY.md).
 
 ```
 <script> --dry-run            run all checks and print the result, send nothing, save nothing

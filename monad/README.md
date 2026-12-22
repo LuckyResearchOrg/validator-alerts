@@ -37,9 +37,9 @@ Which issues page (`PD_CRITICAL_KEYS`), how long a problem must last (`PD_MIN_RU
 apt install -y jq curl
 
 curl -fsSL -o /tmp/monad-monitor.sh \
-  https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/monad/monad-monitor.sh
+  https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.2/monad/monad-monitor.sh
 less /tmp/monad-monitor.sh               # read it before running anything as root
-echo "748383fe3b95b1dc2cc044cbab2e82f9109db922bb35ea15a7b176c0ea9d13cd  /tmp/monad-monitor.sh" | sha256sum -c - \
+echo "2157f8a5702afbd653bcb09db0a6030d92ff9bc8e8ffc7540ca7ed35b7831809  /tmp/monad-monitor.sh" | sha256sum -c - \
   && install -m 755 /tmp/monad-monitor.sh /usr/local/bin/monad-monitor.sh   # installs only if it prints OK
 ```
 
@@ -48,7 +48,7 @@ Config: the guide has guided commands that ask for each value and keep your toke
 ```bash
 EXAMPLE=mainnet-validator.conf           # or testnet-validator.conf, fullnode.conf
 install -m 600 /dev/null /etc/monad-monitor.conf          # root-only before any secret goes in
-curl -fsSL https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/monad/examples/$EXAMPLE \
+curl -fsSL https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.2/monad/examples/$EXAMPLE \
   >> /etc/monad-monitor.conf
 nano /etc/monad-monitor.conf             # token, chat ID, PagerDuty key
 ```
@@ -107,5 +107,6 @@ rm -rf /var/lib/monad-monitor
 ## Notes
 
 - Read-only: systemd state, local RPC, journal and `df`. It never restarts or changes your node.
+- The config file is loaded as bash, so the script refuses to load it unless it is owned by root and writable only by root. If it is readable by other users, the script sets it to `chmod 600` and sends you a warning. That is the only file it ever changes outside its state folder.
 
 MIT license, see [LICENSE](../LICENSE).

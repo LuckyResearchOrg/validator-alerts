@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================
 # CELESTIA VALIDATOR + FIBRE MONITOR & ALERT
-# Version: 1.0.1
+# Version: 1.0.2
 # Author: LuckyResearch Labs
 # Checks validator and Fibre health. Alerts via Telegram + Discord,
 # and pages critical problems through PagerDuty (phone call).
@@ -23,7 +23,8 @@
 #   celestia-monitor.sh --maintenance 30   pause PagerDuty paging for 30 minutes
 #   celestia-monitor.sh --maintenance off  resume PagerDuty paging
 #
-# Secrets and local values go in /etc/celestia-monitor.conf (chmod 600).
+# Secrets and local values go in /etc/celestia-monitor.conf (owner root, chmod 600).
+# The script refuses to load that file if anyone but root can write to it.
 # Anything set there overrides the defaults below, so you can replace
 # this script on updates without re-entering tokens.
 # ============================================================
@@ -101,8 +102,8 @@ STATE_DIR="/var/lib/celestia-monitor"
 CONF_FILE="/etc/celestia-monitor.conf"
 # -----------------------------------------------------------
 
-# shellcheck disable=SC1090
-[ -r "$CONF_FILE" ] && . "$CONF_FILE"
+# Files this script creates (state, lock) are readable by root only.
+umask 077
 
 MODE="run"
 case "$1" in
@@ -111,6 +112,35 @@ case "$1" in
     --test-pd)     MODE="testpd" ;;
     --maintenance) MODE="maint" ;;
 esac
+
+# The config is loaded as bash code, so it must be owned by root and
+# writable by root only. Otherwise anyone who can edit it could run
+# commands as root: refuse to load it and stop.
+CONF_WARN=""
+if [ -e "$CONF_FILE" ]; then
+    read -r conf_uid conf_mode < <(stat -L -c '%u %a' "$CONF_FILE" 2>/dev/null)
+    if [ "${conf_uid:-x}" != "0" ] || ! [[ "$conf_mode" =~ ^[0-7]+$ ]] || [ $(( 8#$conf_mode & 8#022 )) -ne 0 ]; then
+        msg="${CONF_FILE} must be owned by root and writable only by root (now: owner uid ${conf_uid:-?}, mode ${conf_mode:-?}). Not loading it. Fix with: chown root:root ${CONF_FILE} && chmod 600 ${CONF_FILE}"
+        echo "celestia-monitor: ${msg}" >&2
+        logger -t celestia-monitor -p user.err "$msg" 2>/dev/null
+        exit 1
+    fi
+    if [ $(( 8#$conf_mode & 8#044 )) -ne 0 ]; then
+        # Readable by other users: the secrets may have been seen.
+        if [ "$MODE" = "dry" ]; then
+            CONF_WARN="${CONF_FILE} is readable by other users (mode ${conf_mode}). Run: chmod 600 ${CONF_FILE}"
+        elif chmod 600 "$CONF_FILE" 2>/dev/null; then
+            CONF_WARN="${CONF_FILE} was readable by other users (mode ${conf_mode}). It is now chmod 600. Consider replacing the tokens in it."
+        fi
+    fi
+    # shellcheck disable=SC1090
+    [ -r "$CONF_FILE" ] && . "$CONF_FILE"
+fi
+# A normal run sends this warning as an alert and --dry-run prints it at the end;
+# the other modes print it right away.
+if [ -n "$CONF_WARN" ] && [ "$MODE" != "run" ] && [ "$MODE" != "dry" ]; then
+    echo "WARNING: ${CONF_WARN}"
+fi
 
 mkdir -p "$STATE_DIR"
 
@@ -125,7 +155,14 @@ if [ "$MODE" = "maint" ]; then
         ''|*[!0-9]*)
             echo "Usage: $0 --maintenance <minutes>|off"
             exit 1 ;;
+        ??????*)
+            echo "Maintenance can last at most 10080 minutes (7 days)."
+            exit 1 ;;
         *)
+            if [ "$2" -gt 10080 ]; then
+                echo "Maintenance can last at most 10080 minutes (7 days)."
+                exit 1
+            fi
             printf '%s' $((NOW + $2 * 60)) > "$STATE_DIR/maint_until"
             echo "PagerDuty paging paused for $2 minutes (until $(date -d "@$((NOW + $2 * 60))" '+%H:%M %Z'))."
             echo "Telegram/Discord alerts still work. Resume early with: $0 --maintenance off" ;;
@@ -145,10 +182,23 @@ declare -A ISSUE_MSG
 
 TG_RESULT=""
 
+# Escape text for Telegram HTML (names, paths and labels from the config).
+# The replacements are quoted so bash 5.2+ does not treat "&" in them as the match.
+esc() { local s=${1//&/"&amp;"}; s=${s//</"&lt;"}; printf '%s' "${s//>/"&gt;"}"; }
+
+# The token and the webhook URL are written into a curl config line, so
+# they must not contain quotes, backslashes or spaces.
+tg_token_ok() { [[ "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]]; }
+discord_url_ok() { local re='^https://[A-Za-z0-9.:/?=&_%-]+$'; [[ "$DISCORD_WEBHOOK_URL" =~ $re ]]; }
+
 send_telegram() {
     local message="$1"
     if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ "$TELEGRAM_BOT_TOKEN" = "YOUR_BOT_TOKEN_HERE" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
         TG_RESULT="not configured (TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is empty in ${CONF_FILE})"
+        return 1
+    fi
+    if ! tg_token_ok; then
+        TG_RESULT="failed: TELEGRAM_BOT_TOKEN in ${CONF_FILE} has an unexpected format (expected 123456789:ABC...)"
         return 1
     fi
     local formatted resp
@@ -174,6 +224,7 @@ send_discord() {
     if [ -z "$DISCORD_WEBHOOK_URL" ] || [ "$DISCORD_WEBHOOK_URL" = "YOUR_DISCORD_WEBHOOK_URL_HERE" ]; then
         return
     fi
+    discord_url_ok || return
     local formatted json
     formatted=$(printf '%b' "$message")
     json=$(jq -n --arg content "$formatted" '{content: $content}')
@@ -188,7 +239,7 @@ send_alert() {
     local message="$1"
     send_telegram "$message"
     local discord_msg
-    discord_msg=$(echo "$message" | sed 's/<b>/**/g; s/<\/b>/**/g')
+    discord_msg=$(printf '%s' "$message" | sed 's/<b>/**/g; s/<\/b>/**/g; s/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g')
     send_discord "$discord_msg"
 }
 
@@ -199,7 +250,7 @@ PD_LAST_CODE=""
 pd_enabled() { [ -n "$PAGERDUTY_ROUTING_KEY" ]; }
 
 # Message as plain one-line text (no HTML, no line breaks)
-plain() { printf '%b' "$1" | sed 's/<[^>]*>//g' | tr '\n' ' ' | tr -s ' ' | sed 's/^ //; s/ $//'; }
+plain() { printf '%b' "$1" | sed 's/<[^>]*>//g; s/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g' | tr '\n' ' ' | tr -s ' ' | sed 's/^ //; s/ $//'; }
 
 pd_dedup() { printf 'celestia-%s-%s' "$HOSTNAME" "$1"; }
 
@@ -221,7 +272,7 @@ pd_send() {
             '{routing_key:env.PD_RK, event_action:$a, dedup_key:$dk}')
     fi
     # The body holds the routing key, so it goes to curl on stdin, not as an argument.
-    PD_LAST_CODE=$(printf '%s' "$json" | curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST "$PD_EVENTS_URL" \
+    PD_LAST_CODE=$(printf '%s' "$json" | curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST --url "$PD_EVENTS_URL" \
         -H "Content-Type: application/json" --data-binary @- 2>/dev/null)
     [ "${PD_LAST_CODE:0:1}" = "2" ]
 }
@@ -323,9 +374,9 @@ fi
 
 # 1. Services
 for svc in $SERVICES; do
-    status=$(systemctl is-active "$svc" 2>/dev/null)
+    status=$(systemctl is-active -- "$svc" 2>/dev/null)
     if [ "$status" != "active" ]; then
-        add_issue "svc_$(safe_key "$svc")" "❌ Service <b>${svc}</b> is ${status:-unknown}"
+        add_issue "svc_$(safe_key "$svc")" "❌ Service <b>$(esc "$svc")</b> is $(esc "${status:-unknown}")"
     fi
 done
 
@@ -334,12 +385,12 @@ MISSED="n/a"
 
 if [ "$CHECK_NODE" = "true" ]; then
     # 2. Node status: RPC, catching up, height progress
-    STATUS_JSON=$(curl -s --max-time 5 "${LOCAL_RPC}/status" 2>/dev/null)
+    STATUS_JSON=$(curl -s --max-time 5 --url "${LOCAL_RPC}/status" 2>/dev/null)
     RPC_HEIGHT=$(echo "$STATUS_JSON" | jq -r '.result.sync_info.latest_block_height // empty' 2>/dev/null)
     CATCHING_UP=$(echo "$STATUS_JSON" | jq -r '.result.sync_info.catching_up // empty' 2>/dev/null)
 
     if ! is_num "$RPC_HEIGHT"; then
-        add_issue "rpc" "⚠️ Local RPC not responding (${LOCAL_RPC})"
+        add_issue "rpc" "⚠️ Local RPC not responding ($(esc "$LOCAL_RPC"))"
     else
         HEIGHT=$RPC_HEIGHT
 
@@ -363,7 +414,7 @@ if [ "$CHECK_NODE" = "true" ]; then
 
         # Optional comparison with a public RPC
         if [ -n "$PUBLIC_RPC" ]; then
-            NET_HEIGHT=$(curl -s --max-time 5 "${PUBLIC_RPC}/status" 2>/dev/null \
+            NET_HEIGHT=$(curl -s --max-time 5 --url "${PUBLIC_RPC}/status" 2>/dev/null \
                 | jq -r '.result.sync_info.latest_block_height // empty' 2>/dev/null)
             if is_num "$NET_HEIGHT"; then
                 DIFF=$((NET_HEIGHT - HEIGHT))
@@ -415,7 +466,9 @@ fi  # CHECK_NODE
 
 # 4. Fibre: listening port, connection spike, log errors
 FIBRE_CONN="n/a"
-if systemctl is-active --quiet fibre; then
+if ! is_num "$FIBRE_PORT" || [ "$FIBRE_PORT" -lt 1 ] || [ "$FIBRE_PORT" -gt 65535 ]; then
+    add_issue "conf_fibre_port" "⚙️ FIBRE_PORT <b>$(esc "$FIBRE_PORT")</b> is not a port number, Fibre checks skipped"
+elif systemctl is-active --quiet fibre; then
     if ! ss -Htln "sport = :${FIBRE_PORT}" 2>/dev/null | grep -q .; then
         add_issue "fibre_port" "🔌 Fibre is running but <b>not listening</b> on port ${FIBRE_PORT}"
     fi
@@ -438,12 +491,12 @@ fi
 
 # 5. Disk usage
 for path in $DISK_PATHS; do
-    use=$(df --output=pcent "$path" 2>/dev/null | tail -1 | tr -dc '0-9')
+    use=$(df --output=pcent -- "$path" 2>/dev/null | tail -1 | tr -dc '0-9')
     is_num "$use" || continue
     if [ "$use" -ge "$DISK_CRIT_THRESHOLD" ]; then
-        add_issue "diskfull_$(safe_key "$path")" "🔥 Disk <b>${path}</b> almost full: <b>${use}%</b>"
+        add_issue "diskfull_$(safe_key "$path")" "🔥 Disk <b>$(esc "$path")</b> almost full: <b>${use}%</b>"
     elif [ "$use" -ge "$DISK_THRESHOLD" ]; then
-        add_issue "disk_$(safe_key "$path")" "💾 Disk <b>${path}</b> at <b>${use}%</b>"
+        add_issue "disk_$(safe_key "$path")" "💾 Disk <b>$(esc "$path")</b> at <b>${use}%</b>"
     fi
 done
 
@@ -451,8 +504,15 @@ done
 for target in $TCP_CHECKS; do
     host="${target%:*}"
     port="${target##*:}"
-    if ! timeout 5 bash -c "exec 3<>/dev/tcp/${host}/${port}" 2>/dev/null; then
-        add_issue "tcp_$(safe_key "$target")" "🔗 Cannot connect to <b>${target}</b>"
+    host="${host#[}"; host="${host%]}"           # allow [IPv6]:port
+    if [ "$host" = "$target" ] || ! [[ "$host" =~ ^[A-Za-z0-9._:-]+$ ]] \
+        || ! is_num "$port" || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+        add_issue "conf_tcp_$(safe_key "$target")" "⚙️ TCP_CHECKS entry <b>$(esc "$target")</b> is not host:port, skipped"
+        continue
+    fi
+    # host and port are passed as arguments, never pasted into the command
+    if ! timeout 5 bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "$host" "$port" 2>/dev/null; then
+        add_issue "tcp_$(safe_key "$target")" "🔗 Cannot connect to <b>$(esc "$target")</b>"
     fi
 done
 
@@ -460,10 +520,10 @@ done
 for cert in $CERT_FILES; do
     ckey="cert_$(safe_key "$cert")"
     if [ ! -r "$cert" ]; then
-        add_issue "$ckey" "📜 Certificate <b>${cert}</b> not found"
+        add_issue "$ckey" "📜 Certificate <b>$(esc "$cert")</b> not found"
     elif ! openssl x509 -checkend $((CERT_WARN_DAYS * 86400)) -noout -in "$cert" >/dev/null 2>&1; then
         exp=$(openssl x509 -enddate -noout -in "$cert" 2>/dev/null | cut -d= -f2)
-        add_issue "$ckey" "📜 Certificate <b>${cert}</b> expires soon (${exp})"
+        add_issue "$ckey" "📜 Certificate <b>$(esc "$cert")</b> expires soon ($(esc "$exp"))"
     fi
 done
 
@@ -490,13 +550,13 @@ summary() {
     fi
     if [ -n "$FIBRE_HOME" ] && [ -d "$FIBRE_HOME" ]; then
         local fibre_size
-        fibre_size=$(du -sh "$FIBRE_HOME" 2>/dev/null | cut -f1)
+        fibre_size=$(du -sh -- "$FIBRE_HOME" 2>/dev/null | cut -f1)
         out="${out}\n<b>Fibre conns:</b> ${FIBRE_CONN} | <b>Fibre store:</b> ${fibre_size:-n/a}"
     fi
     printf '%s' "$out"
 }
 
-HEADER_INFO="<b>Host:</b> ${HOSTNAME} (${NETWORK_LABEL})\n<b>Time:</b> $(date '+%Y-%m-%d %H:%M:%S %Z')"
+HEADER_INFO="<b>Host:</b> $(esc "$HOSTNAME") ($(esc "$NETWORK_LABEL"))\n<b>Time:</b> $(date '+%Y-%m-%d %H:%M:%S %Z')"
 
 if [ "$MODE" = "test" ]; then
     send_alert "🧪 <b>Celestia Monitor Test</b>\n${HEADER_INFO}\n\nAlerts are working.$(summary)"
@@ -506,7 +566,7 @@ if [ "$MODE" = "test" ]; then
 fi
 
 if [ "$MODE" = "dry" ]; then
-    echo "=== celestia-monitor 1.0.1 dry run (nothing sent, state not saved) ==="
+    echo "=== celestia-monitor 1.0.2 dry run (nothing sent, state not saved) ==="
     echo "Label: ${NETWORK_LABEL} | CHECK_NODE=${CHECK_NODE}"
     if [ -n "$KEYS_SORTED" ]; then
         echo "Issues:"
@@ -520,10 +580,16 @@ if [ "$MODE" = "dry" ]; then
     fi
     printf '%b\n' "$(summary)" | sed 's/<[^>]*>//g'
     echo "Previous alert state: ${PREV_KEYS:-OK}"
-    if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+    [ -n "$CONF_WARN" ] && echo "WARNING: ${CONF_WARN}"
+    if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ] && ! tg_token_ok; then
+        echo "Telegram: TELEGRAM_BOT_TOKEN has an unexpected format (expected 123456789:ABC...)"
+    elif [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
         echo "Telegram: configured (run --test to check delivery)"
     else
         echo "Telegram: NOT configured (TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID empty in ${CONF_FILE})"
+    fi
+    if [ -n "$DISCORD_WEBHOOK_URL" ] && ! discord_url_ok; then
+        echo "Discord: DISCORD_WEBHOOK_URL has an unexpected format, not used"
     fi
     if pd_enabled; then
         pd_state="enabled, pages after ${PD_MIN_RUNS} run(s) in a row"
@@ -534,6 +600,8 @@ if [ "$MODE" = "dry" ]; then
     fi
     exit 0
 fi
+
+[ -n "$CONF_WARN" ] && send_alert "⚠️ <b>Config permissions fixed</b>\n${HEADER_INFO}\n\n$(esc "$CONF_WARN")"
 
 if [ -n "$KEYS_SORTED" ]; then
     if [ "$KEYS_SORTED" != "$PREV_KEYS" ]; then

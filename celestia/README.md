@@ -47,9 +47,9 @@ Run this on the validator **and** on the Fibre server.
 apt install -y jq curl
 
 curl -fsSL -o /tmp/celestia-monitor.sh \
-  https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/celestia/celestia-monitor.sh
+  https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.2/celestia/celestia-monitor.sh
 less /tmp/celestia-monitor.sh            # read it before running anything as root
-echo "41febcb6f69acbf3b8283c3e50946cc812b73407f1b08bbca27bafb422fc4f39  /tmp/celestia-monitor.sh" | sha256sum -c - \
+echo "ccaaff78077d4d985b826023a97d4e2ad1482b6e341e7e035259571d7c5f781a  /tmp/celestia-monitor.sh" | sha256sum -c - \
   && install -m 755 /tmp/celestia-monitor.sh /usr/local/bin/celestia-monitor.sh   # installs only if it prints OK
 ```
 
@@ -58,7 +58,7 @@ Config: the guide has guided commands that ask for each value and keep your toke
 ```bash
 EXAMPLE=validator.conf                   # on the Fibre server: fibre-server.conf
 install -m 600 /dev/null /etc/celestia-monitor.conf       # root-only before any secret goes in
-curl -fsSL https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.1/celestia/examples/$EXAMPLE \
+curl -fsSL https://raw.githubusercontent.com/LuckyResearchOrg/validator-alerts/v1.0.2/celestia/examples/$EXAMPLE \
   >> /etc/celestia-monitor.conf
 nano /etc/celestia-monitor.conf          # token, chat ID, PagerDuty key, paths, addresses
 ```
@@ -124,6 +124,7 @@ rm -rf /var/lib/celestia-monitor
 ## Notes
 
 - Read-only: systemd state, local RPC, journal, `df`, `ss` and `celestia-appd query`. It never restarts or changes your node.
+- The config file is loaded as bash, so the script refuses to load it unless it is owned by root and writable only by root. If it is readable by other users, the script sets it to `chmod 600` and sends you a warning. That is the only file it ever changes outside its state folder.
 - For mTLS, only the public certificates are read, to warn before they expire. Private keys are never touched.
 - The TCP checks only open and close a connection, without a TLS handshake. If the validator logs a handshake error every 2 minutes, keep only the app gRPC check.
 
