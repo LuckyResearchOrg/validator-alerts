@@ -29,7 +29,8 @@ Which issues page (`PD_CRITICAL_KEYS`), how long a problem must last (`PD_MIN_RU
 - The script reads the local height from monad-rpc at `http://127.0.0.1:8080`. monad-rpc starts listening on 8080 once statesync has completed, so until then you'll see "Local RPC not responding".
 - It compares against the public RPC: `https://rpc.monad.xyz` on mainnet, `https://testnet-rpc.monad.xyz` on testnet (set `PUBLIC_RPC`).
 - No monad-rpc on this server? Set `LOCAL_RPC=""` and `SERVICES="monad-bft monad-execution"`. The height checks are skipped and the log checks keep watching the node.
-- On a validator, keep port 8080 closed to the internet. The Monad delegation program asks validators not to serve external RPC from the validator node.
+- Block port 8080 at the firewall. The official install guide's firewall rules only open SSH and the consensus ports, and the Monad team recommends keeping RPC closed. On a validator, the delegation program also asks you not to serve external RPC from the validator node.
+- Blocking 8080 doesn't affect the script: it only queries monad-rpc on `127.0.0.1`, and UFW always allows loopback traffic. To check, `ufw status numbered` should show no rule for 8080, and `nc -vz -w 5 <server-ip> 8080` from another machine should time out or be refused.
 
 ## Quick start
 
