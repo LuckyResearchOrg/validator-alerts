@@ -101,7 +101,7 @@ curl -fsS "$DATA/$NET/validators.json" \
 Use the validator index or the 66-character node ID, not a staking address.
 
 ```bash
-ID=218
+ID="<validator-id>"      # replace with an index or node ID
 curl -fsS "$API/validators/$ID?network=$NET" | jq '.data'
 
 # blocks, transactions and timeouts per hour, last 24 hours
@@ -201,6 +201,36 @@ You can choose from:
 | VDP participation | Yes |
 | Sync status | No |
 | Daily snapshot (UTC) | No |
+
+### What it looks like in Telegram
+
+After you press **Start**, the bot shows the validator and the settings you picked, and waits for you to confirm. The values below are examples:
+
+```
+Confirm alert settings
+Mainnet · Example Validator (#123)
+02ab34cd56…7890abcd
+Stake ≥ 10,000 MON, Commission, Active, Consensus set, VDP participation
+
+Replaces settings for this validator. We store your chat ID and preferences. /stop removes all.
+
+[ Confirm alerts ]  [ Cancel ]
+```
+
+When something changes, you get a message like this one:
+
+```
+MonadLens | Validator Alerts
+Mainnet · Example Validator (#123)
+Stake: 75,000,000 MON → 75,250,000 MON (+250,000 MON)
+Commission: 10% → 5%
+Monad Infra snapshot · 2026-12-24 07:50 UTC
+LuckyResearch Labs
+
+[ View validator ]  [ Manage alerts ]
+```
+
+These messages come from `@MonadLensAlertsBot`. Alerts from `monad-monitor.sh` come from your own bot and look different.
 
 ### Manage or stop
 
