@@ -9,14 +9,38 @@ No agents, no exporters, no extra daemons. One script per chain, run by cron eve
 | Celestia | `celestia/celestia-monitor.sh` | [celestia/README.md](celestia/README.md) | [services.luckyresearch.org](https://services.luckyresearch.org/lucky-research-services/mainet/celestia/monitoring-and-alerts) |
 | Monad | `monad/monad-monitor.sh` | [monad/README.md](monad/README.md) | [services.luckyresearch.org](https://services.luckyresearch.org/lucky-research-services/mainet/monad/monitoring-and-alerts) |
 
-## Monad network data and community alerts
+## Public Monad services
 
-Two free hosted services from LuckyResearch Labs work alongside the Monad script. There is nothing to install, and [monad/NETWORK-DATA.md](monad/NETWORK-DATA.md) has the commands and setup steps.
+| Service | What it helps you do | Start here |
+|---|---|---|
+| MonadLens Explorer | Look up blocks, transactions, addresses and validators, and compare validators | [monadlens.luckyresearch.org](https://monadlens.luckyresearch.org/?network=mainnet) |
+| MonadLens Validator Alerts | Hear about stake, commission and status changes on Telegram | [@MonadLensAlertsBot](https://t.me/MonadLensAlertsBot) |
+| Public API and network data | Use validator and network history in your own tools | [Public API](https://monadlens.luckyresearch.org/developers) |
+| Monad Node Monitor | Get a phone call when your own node is in trouble | [monad/README.md](monad/README.md) |
 
-- **Network data**: read validators, stake, commission, epochs and network activity for mainnet and testnet with `curl`, and check whether each data source is up to date. The data comes from our Monad Data Collector.
-- **MonadLens Validator Alerts**: a Telegram bot, [@MonadLensAlertsBot](https://t.me/MonadLensAlertsBot), that messages you when a validator's stake, commission or status changes. It is not an uptime monitor, so keep `monad-monitor.sh` for your own node.
+### If you run a validator
 
-The source code of these two services is not published and is not part of this repository. The MIT license covers only what is in this repository.
+**Hear about a problem while you can still act on it.** `monad-monitor.sh` runs on your node and checks services, votes, sync and disk every 2 minutes. If consensus stops or votes disappear, your phone rings through PagerDuty. See [monad/README.md](monad/README.md).
+
+**Know when delegators move.** [@MonadLensAlertsBot](https://t.me/MonadLensAlertsBot) messages you on Telegram when your stake, active status, consensus set or VDP participation changes, so you don't have to keep checking a dashboard. See the [setup steps](monad/NETWORK-DATA.md#get-validator-alerts-on-telegram).
+
+**Choose where to host with real numbers.** [Network Live](https://monadlens.luckyresearch.org/network-stats?network=mainnet) shows how validators are spread across countries and hosting providers. The [VDP guide](https://monadlens.luckyresearch.org/validators/program?network=mainnet) sums up the delegation program's requirements and links to the official rules.
+
+### If you delegate MON
+
+**Compare before you choose.** The [validator list](https://monadlens.luckyresearch.org/validators?network=mainnet) puts commission, stake, status, VDP participation and location side by side. Open a validator to see its block production over the last 24 hours and its recorded history, not only today's numbers.
+
+**Don't miss a change afterwards.** Subscribe to up to 3 validators and get a Telegram message if one raises its commission or drops out of the active set. You don't need to connect a wallet.
+
+LuckyResearch Labs also runs a Monad validator, so use the data to compare for yourself. Nothing here is a recommendation to stake with anyone.
+
+### If you build on Monad
+
+**Skip running your own collector.** The [public API](https://monadlens.luckyresearch.org/developers) returns validators, stake, commission changes, epochs and network history as JSON, for mainnet and testnet. There is no API key, and browsers can call it directly.
+
+**Know when not to trust a number.** One request tells you whether each data source is current, so your dashboard or script can stop instead of showing old data. See the [ready-to-use commands](monad/NETWORK-DATA.md#read-network-data).
+
+MonadLens Explorer, the bot and the data service are free hosted services, and their source code is not published. The bot is a pilot with room for 100 subscribers. Only the scripts in this repository are open source (MIT). These are independent projects, not official Monad Foundation services.
 
 ## Common to both scripts
 

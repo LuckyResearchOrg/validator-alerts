@@ -2,6 +2,8 @@
 
 MonadLens publishes network-wide Monad data, for mainnet and testnet, that you can read from a terminal, a script or your own dashboard. It also has a free Telegram bot, **MonadLens Validator Alerts**, that tells you when a validator's stake, commission or status changes.
 
+Prefer to look things up in the browser? Open [MonadLens Explorer](https://monadlens.luckyresearch.org/?network=mainnet).
+
 You don't need an API key, a wallet or a Monad node for either one, and there is nothing to install.
 
 > [!NOTE]
