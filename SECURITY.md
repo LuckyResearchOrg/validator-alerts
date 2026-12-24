@@ -14,6 +14,10 @@ Only the latest release is supported.
 - The config file is loaded as bash, so the scripts refuse to load it unless it is owned by root and writable only by root.
 - The scripts open no ports and run no service. They read local state (systemd, local RPC, journal, disk usage) and never restart or change your node. The Celestia script runs `celestia-appd comet show-validator` locally to get your validator's public key for the missed-block check; private keys are never copied or sent.
 
+## MonadLens Validator Alerts is separate
+
+The scripts in this repository never contact the [MonadLens Validator Alerts](monad/NETWORK-DATA.md) bot or the MonadLens API. That bot is a hosted service run by LuckyResearch Labs. If you subscribe, it stores your Telegram chat ID, the validators and settings you chose, and the last values it saw. `/stop` deletes your subscriptions. It never needs your bot token, PagerDuty key or validator keys.
+
 ## Installing safely
 
 - Install from a release tag, not from `main`.

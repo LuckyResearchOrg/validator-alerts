@@ -4,6 +4,8 @@
 
 Step-by-step guide (Telegram bot, PagerDuty, guided config, testing): https://services.luckyresearch.org/lucky-research-services/mainet/monad/monitoring-and-alerts
 
+Looking for network-wide data, or Telegram alerts about stake, commission and VDP changes? See [NETWORK-DATA.md](NETWORK-DATA.md). Those are hosted services, separate from this script.
+
 ## Example configs
 
 | Server | Example config |

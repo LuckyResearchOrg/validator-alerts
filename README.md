@@ -9,6 +9,15 @@ No agents, no exporters, no extra daemons. One script per chain, run by cron eve
 | Celestia | `celestia/celestia-monitor.sh` | [celestia/README.md](celestia/README.md) | [services.luckyresearch.org](https://services.luckyresearch.org/lucky-research-services/mainet/celestia/monitoring-and-alerts) |
 | Monad | `monad/monad-monitor.sh` | [monad/README.md](monad/README.md) | [services.luckyresearch.org](https://services.luckyresearch.org/lucky-research-services/mainet/monad/monitoring-and-alerts) |
 
+## Monad network data and community alerts
+
+Two free hosted services from LuckyResearch Labs work alongside the Monad script. There is nothing to install, and [monad/NETWORK-DATA.md](monad/NETWORK-DATA.md) has the commands and setup steps.
+
+- **Network data**: read validators, stake, commission, epochs and network activity for mainnet and testnet with `curl`, and check whether each data source is up to date. The data comes from our Monad Data Collector.
+- **MonadLens Validator Alerts**: a Telegram bot, [@MonadLensAlertsBot](https://t.me/MonadLensAlertsBot), that messages you when a validator's stake, commission or status changes. It is not an uptime monitor, so keep `monad-monitor.sh` for your own node.
+
+The source code of these two services is not published and is not part of this repository. The MIT license covers only what is in this repository.
+
 ## Common to both scripts
 
 - Requirements: Ubuntu 22.04/24.04 (or similar), root, `curl`, `jq`, cron.
