@@ -16,19 +16,21 @@ No agents, no exporters, no extra daemons. One script per chain, run by cron eve
 | MonadLens Explorer | Look up blocks, transactions, addresses and validators, and compare validators | [monadlens.luckyresearch.org](https://monadlens.luckyresearch.org/?network=mainnet) |
 | MonadLens Validator Alerts | Hear about stake, commission and status changes on Telegram | [@MonadLensAlertsBot](https://t.me/MonadLensAlertsBot) |
 | Public API and network data | Use validator and network history in your own tools | [Public API](https://monadlens.luckyresearch.org/developers) |
-| Monad Node Monitor | Get a phone call when your own node is in trouble | [monad/README.md](monad/README.md) |
+| Monad Monitor | Get a phone call when your own node is in trouble | [monad/README.md](monad/README.md) |
 
 ### If you run a validator
 
-**Hear about a problem while you can still act on it.** `monad-monitor.sh` runs on your node and checks services, votes, sync and disk every 2 minutes. If consensus stops or votes disappear, your phone rings through PagerDuty. See [monad/README.md](monad/README.md).
+**Hear about a problem while you can still act on it.** `monad-monitor.sh` runs on your node and checks services, votes, sync and disk every 2 minutes. If consensus stops or votes disappear, your phone rings through PagerDuty. The [Monitoring page](https://monadlens.luckyresearch.org/monitor?network=mainnet) on MonadLens prepares a config template for your node, and you add your tokens on the server, never on the website. See [monad/README.md](monad/README.md).
 
 **Know when delegators move.** [@MonadLensAlertsBot](https://t.me/MonadLensAlertsBot) messages you on Telegram when your stake, active status, consensus set or VDP participation changes, so you don't have to keep checking a dashboard. See the [setup steps](monad/NETWORK-DATA.md#get-validator-alerts-on-telegram).
 
-**Choose where to host with real numbers.** [Network Live](https://monadlens.luckyresearch.org/network-stats?network=mainnet) shows how validators are spread across countries and hosting providers. The [VDP guide](https://monadlens.luckyresearch.org/validators/program?network=mainnet) sums up the delegation program's requirements and links to the official rules.
+**Check that your blocks are landing.** Block trail on your validator's MonadLens page shows your latest finalized block, how long ago it was, and up to 100 recent ones.
+
+**Choose where to host with real numbers.** [Network Live](https://monadlens.luckyresearch.org/network-stats?network=mainnet) shows how validators are spread across countries and hosting providers. The [VDP guide](https://monadlens.luckyresearch.org/validators/program?network=mainnet) sums up the delegation program's requirements and links to the official rules. [Validator Resources](https://monadlens.luckyresearch.org/validator-resources?network=mainnet) keeps the official node docs, upgrade instructions and other teams' tools in one place.
 
 ### If you delegate MON
 
-**Compare before you choose.** The [validator list](https://monadlens.luckyresearch.org/validators?network=mainnet) puts commission, stake, status, VDP participation and location side by side. Open a validator to see its block production over the last 24 hours and its recorded history, not only today's numbers.
+**Compare before you choose.** The [validator list](https://monadlens.luckyresearch.org/validators?network=mainnet) puts commission, stake, status, VDP participation and location side by side. Open a validator to see its latest finalized blocks, its block production over the last 24 hours and its recorded history, not only today's numbers.
 
 **Don't miss a change afterwards.** Subscribe to up to 3 validators and get a Telegram message if one raises its commission or drops out of the active set. You don't need to connect a wallet.
 
